@@ -999,6 +999,30 @@ export function initSandboxRuntimeModular(): void {
         mediaDurationFloorSeconds: resolution.mediaDurationFloorSeconds ?? null,
       },
     });
+    // Stamp data-start / data-duration on GSAP-targeted elements that lack
+    // them so the Studio timeline can discover individual animated elements.
+    if (state.capturedTimeline.getChildren) {
+      const rootComp = resolveRootCompositionElement();
+      const rootDuration = boundDuration > 0 ? boundDuration : 0;
+      try {
+        const seen = new Set<Element>();
+        for (const child of state.capturedTimeline.getChildren(true)) {
+          if (typeof child.targets !== "function") continue;
+          for (const target of child.targets()) {
+            if (!(target instanceof HTMLElement)) continue;
+            if (target === rootComp) continue;
+            if (target.hasAttribute("data-start")) continue;
+            if (seen.has(target)) continue;
+            seen.add(target);
+            target.setAttribute("data-start", "0");
+            target.setAttribute("data-duration", String(rootDuration > 0 ? rootDuration : 1));
+          }
+        }
+      } catch {
+        /* timeline access guard */
+      }
+    }
+
     // (Re-)probe all already-bound media elements against the new timeline.
     // Clear the cache first so elements probed against a prior timeline get fresh keyframes.
     for (const el of metadataBoundMedia) {
